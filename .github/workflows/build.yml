@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-14
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -23,9 +23,9 @@ jobs:
 
       - name: Build Archive (unsigned)
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p build
-          xcodebuild archive \
+          if ! xcodebuild archive \
             -project PureReader.xcodeproj \
             -scheme PureReader \
             -configuration Release \
@@ -34,7 +34,17 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            DEVELOPMENT_TEAM=""
+            DEVELOPMENT_TEAM="" 2>&1 | tee build/build.log; then
+            {
+              echo "### Build failed"
+              echo "```"
+              grep -n -m 30 "error:" build/build.log || true
+              echo "```"
+              echo "#### tail"
+              tail -n 40 build/build.log
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 65
+          fi
 
       - name: Package unsigned IPA
         run: |
